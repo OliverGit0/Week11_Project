@@ -33,11 +33,31 @@ npm run build
 
 Backend config lives in `devanswers-backend/.env` (template: `.env.example`): `PORT`, `NODE_ENV`, `MONGODB_URI`, `JWT_SECRET`, `JWT_EXPIRATION`, `GEMINI_API_KEY`.
 
+## Guardrails
+
+- Never read `devanswers-backend/.env`. `.claude/settings.json` denies it to the Read tool only, so don't `cat`, `grep` or `sed` it through Bash either. Get variable names from `.env.example`.
+- `.claude/settings.json` pre-approves `npm run *`, which includes the destructive `npm run populate`. Run populate only when the user asks for it.
+
+## Feature workflow
+
+Project commands live in `.claude/commands/`. Features go through them in this order:
+
+1. `/spec <name> — <description>` explores the code, asks clarifying questions, then writes `specs/NNN-kebab-name.md` (e.g. `specs/001-bookmarks.md`). No code at this stage.
+2. `/plan-feature specs/NNN-name.md` writes `specs/NNN-name.plan.md` beside the spec. It orders the tasks bottom-up (model → service → controller → route → backend tests → frontend → wire-up → frontend tests), names the files for each task and ends with a checklist. No code at this stage.
+3. Implement against the plan.
+4. `/open-pr` pushes the branch and opens a PR with a conventional title (e.g. `feat: …`). The body has Summary (linking the spec), Changes (grouped by backend and frontend), Test plan and Screenshots sections.
+
+Rules for new features:
+- Reuse what exists before adding anything. For example, the question and answer `PUT` endpoints and `QUESTION_API.UPDATE` / `ANSWER_API.UPDATE` already exist.
+- Backend changes keep the layering, the `{ success, message, data }` envelope and `createAppError`.
+- Frontend data goes config → service → slice thunk → component. The direct service calls from components noted below are existing exceptions, not the pattern to copy.
+- The existing backend and frontend suites must keep passing. Write tests first.
+
 ## Backend architecture
 
 Request path: `src/routes` → `src/controllers` → `src/services` → `src/models`, all mounted under `/api`.
 
-- Controllers only unpack `req` and shape the response as `{ success, message, data }`. Business logic and ownership checks (author or `isAdmin`) belong in services.
+- Controllers only unpack `req` and shape the response as `{ success, message, data }`. Business logic and ownership checks belong in services. The update and delete services currently allow the author or any `isAdmin` user, and registration accepts `isAdmin` from the request body.
 - Errors: throw `createAppError(message, statusCode)`. Controllers and `authHandler` are async with no try/catch, relying on Express 5 forwarding rejections to `middleware/errorHandler.js`.
 - `main.js` (env, DB, listen) is separate from `src/app.js` (the Express app), so Supertest imports the app without starting a server. Environment variables are read lazily at request time; `dotenv.config()` in `main.js` runs after the imports are evaluated, so don't read `process.env` at module top level.
 - `services/voteService.js` `handleVote(Model, ...)` is shared by questions and answers. `voteCount` is stored, not derived on read.
