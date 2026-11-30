@@ -140,7 +140,7 @@ Add `BOOKMARK_API` with `GET_ALL: "/bookmarks"`, `SAVE: (questionId) => …` and
   - A toggle never edits `savedQuestions`, which is what makes AC-19 hold.
 - **`extraReducers`:**
   - On `userSlice`'s `logout` action, reset to the initial state.
-  - On `voteQuestion.fulfilled` from `questionSlice`, update `voteCount`, `upvotes` and `downvotes` on the matching `savedQuestions` entry, so votes cast from the profile list show straight away.
+  - On `voteQuestion.fulfilled` from `questionSlice`, update `voteCount`, `upvotes` and `downvotes` on the matching `savedQuestions` entry, so votes cast from the profile list show straight away. **Find the entry with `action.meta.arg.question._id`, not `action.payload._id`.** The backend's question vote response is only `{ upvotes, downvotes, voteCount }`, with no `_id`; see `questionController.js` `upvoteQuestion` and `downvoteQuestion`. That is why `questionSlice`'s own handler also matches on `meta.arg`. The MSW vote handlers return the whole question, `_id` included, so tests against the mocks would not catch a payload-based lookup.
   - Neither import creates a cycle.
 - **Selectors (exported):** `selectBookmarkIds`, `selectIsBookmarked(state, questionId)`, `selectIsBookmarkPending(state, questionId)`, `selectSavedQuestions` and `selectBookmarksStatus`. Every selector reads `state.bookmarks?.…` and falls back to a **module-level constant** empty array or default object, never a new `[]`. That keeps existing test stores without the slice working (AC-20) and avoids react-redux's warning about selectors returning a new reference each time. Components only read bookmark state through these selectors.
 
@@ -227,7 +227,7 @@ Write tests first. All existing backend and frontend tests must keep passing. Th
   - `toggleBookmark` pending flips the ID and adds it to `pendingIds`. Fulfilled clears the pending entry. Rejected reverts the ID.
   - A toggle never changes `savedQuestions`.
   - `logout` resets the slice.
-  - `voteQuestion.fulfilled` updates the matching saved entry.
+  - `voteQuestion.fulfilled` updates the matching saved entry. Build the action by hand with a payload of **only** `{ upvotes, downvotes, voteCount }`, as the real backend returns it, and the question in `meta.arg`. Assert that the matching entry is updated and the others are not.
   - Each selector, given a state with no `bookmarks` key, returns its default, and returns the **same reference** on repeated calls.
 - **`tests/unit/components/BookmarkButton.test.jsx` (new):**
   - Outline with `aria-pressed="false"` vs filled with `aria-pressed="true"` (AC-11).
