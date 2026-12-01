@@ -133,7 +133,7 @@ Add `BOOKMARK_API` with `GET_ALL: "/bookmarks"`, `SAVE: (questionId) => …` and
 - **`fetchBookmarks()` thunk:** reads the token from `getState().user.userInfo`.
   - **Fulfilled:** `savedQuestions` is set to the response, and `ids` to the response's `_id`s. Any ID currently in `pendingIds` keeps its optimistic value, so a toggle made while the fetch was in flight isn't overwritten.
   - **Rejected:** `ids` and `savedQuestions` are emptied, `error` is set, and nothing is alerted.
-- **`toggleBookmark({ questionId })` thunk:** POSTs if the ID isn't in `ids`, DELETEs if it is.
+- **`toggleBookmark({ questionId, save })` thunk:** `save` is the target state, computed by the caller as `!isSaved`. The thunk POSTs when `save` is true and DELETEs when it is false. It must not decide the direction from `getState()` inside the thunk body: Redux Toolkit dispatches `pending`, which has already flipped `ids`, before the body runs. A `condition` option skips the call when the ID is already pending.
   - **Pending:** flips the ID in `ids` optimistically and adds it to `pendingIds`.
   - **Fulfilled:** removes the ID from `pendingIds`.
   - **Rejected:** flips the ID back and removes it from `pendingIds`.
@@ -147,7 +147,7 @@ Add `BOOKMARK_API` with `GET_ALL: "/bookmarks"`, `SAVE: (questionId) => …` and
 ### Component: `src/components/Shared/BookmarkButton.jsx` (new)
 - **Props:** `questionId` and an optional `className`.
 - **Login check:** when the user isn't logged in, alert as in AC-13 and stop. Like `VoteButtons`, it reads `state.user.userInfo` itself.
-- **Click:** calls `preventDefault` and `stopPropagation`, then dispatches `toggleBookmark`. It is disabled while the ID is in `pendingIds`. If the dispatch is rejected, it alerts `"Couldn't update saved questions. Please try again."`.
+- **Click:** calls `preventDefault` and `stopPropagation`, then dispatches `toggleBookmark({ questionId, save: !isSaved })`. It is disabled while the ID is in `pendingIds`. If the dispatch is rejected, it alerts `"Couldn't update saved questions. Please try again."`.
 - **Display:** `aria-pressed` reflects the saved state. `aria-label` and `title` are "Save question" or "Unsave question". The icon is `FaRegBookmark` or `FaBookmark`.
 
 ### Edits to existing components
@@ -224,7 +224,8 @@ Write tests first. All existing backend and frontend tests must keep passing. Th
 ### Frontend: unit (new or added)
 - **`tests/unit/reducers/bookmarkSlice.test.js` (new):**
   - `fetchBookmarks` fulfilled sets `ids` and `savedQuestions`, and keeps pending IDs. Rejected empties both and sets `error`.
-  - `toggleBookmark` pending flips the ID and adds it to `pendingIds`. Fulfilled clears the pending entry. Rejected reverts the ID.
+  - `toggleBookmark` pending sets the ID's membership in `ids` to `meta.arg.save` and adds it to `pendingIds`. Fulfilled clears the pending entry. Rejected sets the membership back to `!meta.arg.save`.
+  - With MSW, `save: true` sends a POST and `save: false` sends a DELETE.
   - A toggle never changes `savedQuestions`.
   - `logout` resets the slice.
   - `voteQuestion.fulfilled` updates the matching saved entry. Build the action by hand with a payload of **only** `{ upvotes, downvotes, voteCount }`, as the real backend returns it, and the question in `meta.arg`. Assert that the matching entry is updated and the others are not.
