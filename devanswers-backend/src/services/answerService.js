@@ -1,7 +1,7 @@
 import { createAppError } from '../utils/createAppError.js';
 import Answer from '../models/Answer.js';
 import { handleVote } from './voteService.js';
-import { getAI, GEMINI_MODEL } from '../utils/geminiClient.js';
+import { getAI, getModel } from '../utils/geminiClient.js';
 
 export const getAnswersByQuestionIdService = async (questionId) => {
   const answers = await Answer.find({ questionId }).populate('author', 'name');
@@ -110,8 +110,8 @@ Answers:
 ${answersText}`;
 
   const response = await getAI().models.generateContent({
-    model: GEMINI_MODEL,
-    contents: prompt,
+    model: getModel(),
+        contents: prompt,
   });
 
   return { summary: response.text.trim() };

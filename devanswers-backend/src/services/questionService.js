@@ -3,7 +3,7 @@ import { createAppError } from "../utils/createAppError.js";
 import Answer from "../models/Answer.js";
 import Tag from "../models/Tag.js";
 import { handleVote } from "./voteService.js";
-import { getAI, GEMINI_MODEL, extractJSON } from '../utils/geminiClient.js';
+import { getAI, getModel, extractJSON } from '../utils/geminiClient.js';
 
 export const getAllQuestionsService = async () => {
   const questions = await Question.find({})
@@ -193,8 +193,8 @@ Description: ${description}
 Tags: ${tags || ''}`;
 
   const response = await getAI().models.generateContent({
-    model: GEMINI_MODEL,
-    contents: prompt,
+    model: getModel(),
+        contents: prompt,
   });
 
   return extractJSON(response.text);
