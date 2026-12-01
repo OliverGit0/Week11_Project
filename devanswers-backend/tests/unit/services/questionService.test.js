@@ -346,9 +346,14 @@ describe("questionService", () => {
       }));
 
       Question.findById = vi.fn().mockResolvedValue(mockExistingQuestion);
-      Question.findByIdAndUpdate = vi
-        .fn()
-        .mockResolvedValue(mockUpdatedQuestion);
+      // Deliberate change (spec 002): the update is now chained with
+      // .populate(author).populate(tags), so the mock returns a chainable
+      // object resolving to the same value. Assertions below are unchanged.
+      Question.findByIdAndUpdate = vi.fn().mockReturnValue({
+        populate: vi.fn().mockReturnValue({
+          populate: vi.fn().mockResolvedValue(mockUpdatedQuestion),
+        }),
+      });
 
       // Act
       const result = await updateQuestionService(
@@ -433,6 +438,134 @@ describe("questionService", () => {
           loggedInUser,
         ),
       ).rejects.toMatchObject({ statusCode: 403 });
+    });
+
+    // ---- Spec 002: author editing ----
+    const author = { id: "user123", isAdmin: false };
+    const existingQuestion = {
+      _id: "question123",
+      author: { toString: () => "user123" },
+    };
+
+    // findByIdAndUpdate(...).populate(author).populate(tags) -> resolved
+    const mockUpdateChain = (resolved = { _id: "question123" }) => {
+      const populateTags = vi.fn().mockResolvedValue(resolved);
+      const populateAuthor = vi.fn().mockReturnValue({ populate: populateTags });
+      Question.findByIdAndUpdate = vi.fn().mockReturnValue({ populate: populateAuthor });
+      return { populateAuthor, populateTags };
+    };
+
+    const mockTagFindOrCreate = () => {
+      Tag.findOne = vi.fn().mockImplementation(({ name }) =>
+        Promise.resolve({ _id: `id-${name}` }),
+      );
+    };
+
+    it.each([
+      ["a blank title", "   ", "Description", "tag", "Title is required"],
+      ["a missing title", undefined, "Description", "tag", "Title is required"],
+      ["a blank description", "Title", "", "tag", "Description is required"],
+      ["empty tags", "Title", "Description", "", "At least one tag is required"],
+      ["tags with only separators", "Title", "Description", " , ", "At least one tag is required"],
+      ["missing tags", "Title", "Description", undefined, "At least one tag is required"],
+    ])(
+      "should throw 400 for %s before touching the database",
+      async (_label, title, description, tags, message) => {
+        // Arrange
+        Question.findById = vi.fn();
+
+        // Act & Assert
+        await expect(
+          updateQuestionService("question123", title, description, tags, author),
+        ).rejects.toMatchObject({ message, statusCode: 400 });
+        expect(Question.findById).not.toHaveBeenCalled();
+      },
+    );
+
+    it("should throw 403 for an admin who is not the author (author-only editing)", async () => {
+      // Arrange
+      Question.findById = vi.fn().mockResolvedValue(existingQuestion);
+      Question.findByIdAndUpdate = vi.fn();
+
+      // Act & Assert
+      await expect(
+        updateQuestionService("question123", "Title", "Description", "tag", {
+          id: "adminUser",
+          isAdmin: true,
+        }),
+      ).rejects.toMatchObject({
+        message: "Not authorized to update this question",
+        statusCode: 403,
+      });
+      expect(Question.findByIdAndUpdate).not.toHaveBeenCalled();
+    });
+
+    it("should save a trimmed title, the description as sent and an editedAt date", async () => {
+      // Arrange
+      Question.findById = vi.fn().mockResolvedValue(existingQuestion);
+      mockTagFindOrCreate();
+      mockUpdateChain();
+
+      // Act
+      await updateQuestionService(
+        "question123",
+        "  Trimmed title  ",
+        "    indented description",
+        "react",
+        author,
+      );
+
+      // Assert
+      expect(Question.findByIdAndUpdate).toHaveBeenCalledWith(
+        "question123",
+        {
+          title: "Trimmed title",
+          description: "    indented description",
+          tags: ["id-react"],
+          editedAt: expect.any(Date),
+        },
+        { new: true },
+      );
+    });
+
+    it("should populate the author name and tags in the returned question", async () => {
+      // Arrange
+      const populated = {
+        _id: "question123",
+        author: { _id: "user123", name: "Author" },
+        tags: [{ _id: "id-react", name: "react" }],
+      };
+      Question.findById = vi.fn().mockResolvedValue(existingQuestion);
+      mockTagFindOrCreate();
+      const { populateAuthor, populateTags } = mockUpdateChain(populated);
+
+      // Act
+      const result = await updateQuestionService("question123", "Title", "Description", "react", author);
+
+      // Assert
+      expect(populateAuthor).toHaveBeenCalledWith({ path: "author", select: "name" });
+      expect(populateTags).toHaveBeenCalledWith("tags");
+      expect(result).toEqual(populated);
+    });
+
+    it("should trim tags, drop empty entries and remove duplicates in order", async () => {
+      // Arrange
+      Question.findById = vi.fn().mockResolvedValue(existingQuestion);
+      mockTagFindOrCreate();
+      mockUpdateChain();
+
+      // Act
+      await updateQuestionService("question123", "Title", "Description", "react, , react ,hooks", author);
+
+      // Assert
+      expect(Tag.findOne).toHaveBeenCalledTimes(2);
+      expect(Tag.findOne).toHaveBeenNthCalledWith(1, { name: "react" });
+      expect(Tag.findOne).toHaveBeenNthCalledWith(2, { name: "hooks" });
+      expect(Question.findByIdAndUpdate).toHaveBeenCalledWith(
+        "question123",
+        expect.objectContaining({ tags: ["id-react", "id-hooks"] }),
+        { new: true },
+      );
     });
   });
 

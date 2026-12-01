@@ -232,6 +232,66 @@ describe('answerService', () => {
         updateAnswerService('answer123', 'Hacked text', loggedInUser)
       ).rejects.toMatchObject({ statusCode: 403 });
     });
+
+    // ---- Spec 002: author editing ----
+    it.each([
+      ['blank', '   '],
+      ['empty', ''],
+      ['missing', undefined],
+      ['not a string', 42],
+    ])('should throw 400 for %s answer text before touching the database', async (_label, answerText) => {
+      // Arrange
+      Answer.findById = vi.fn();
+
+      // Act & Assert
+      await expect(
+        updateAnswerService('answer123', answerText, { id: 'user123', isAdmin: false })
+      ).rejects.toMatchObject({ message: 'Answer text is required', statusCode: 400 });
+      expect(Answer.findById).not.toHaveBeenCalled();
+    });
+
+    it('should throw 403 for an admin who is not the author (author-only editing)', async () => {
+      // Arrange
+      const mockAnswer = {
+        _id: 'answer123',
+        author: { toString: () => 'user123' },
+        answerText: 'Original text',
+        save: vi.fn(),
+      };
+      Answer.findById = vi.fn().mockResolvedValue(mockAnswer);
+
+      // Act & Assert
+      await expect(
+        updateAnswerService('answer123', 'Admin text', { id: 'adminUser', isAdmin: true })
+      ).rejects.toMatchObject({ message: 'Not authorized to update this answer', statusCode: 403 });
+      expect(mockAnswer.save).not.toHaveBeenCalled();
+      expect(mockAnswer.answerText).toBe('Original text');
+    });
+
+    it('should set editedAt before saving the new text', async () => {
+      // Arrange
+      let stateAtSave;
+      const mockAnswer = {
+        _id: 'answer123',
+        answerText: 'Old text',
+        editedAt: null,
+        author: { toString: () => 'user123' },
+        save: vi.fn().mockImplementation(() => {
+          stateAtSave = { answerText: mockAnswer.answerText, editedAt: mockAnswer.editedAt };
+          return Promise.resolve(true);
+        }),
+      };
+      Answer.findById = vi.fn()
+        .mockResolvedValueOnce(mockAnswer)
+        .mockReturnValueOnce({ populate: vi.fn().mockResolvedValue({ _id: 'answer123' }) });
+
+      // Act
+      await updateAnswerService('answer123', 'New text', { id: 'user123', isAdmin: false });
+
+      // Assert
+      expect(stateAtSave.answerText).toBe('New text');
+      expect(stateAtSave.editedAt).toBeInstanceOf(Date);
+    });
   });
 
   describe('deleteAnswerService', () => {

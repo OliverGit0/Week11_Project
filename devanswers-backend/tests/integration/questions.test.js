@@ -329,7 +329,9 @@ describe('Questions API', () => {
     expect(response.body.message).toBe('Not authorized to update this question');
   });
 
-  it('PUT /api/questions/:id -> should allow an admin to update any question', async () => {
+  // Deliberate change (spec 002): editing is author-only, so an admin who is
+  // not the author is now rejected. Previously this expected 200.
+  it('PUT /api/questions/:id -> should return 403 when an admin who is not the author tries to update', async () => {
     const adminEmail = `admin+${Date.now()}@example.com`;
     await request(app).post('/api/auth/register').send({ name: 'Admin', email: adminEmail, password: 'password123', isAdmin: true });
     const adminLogin = await request(app).post('/api/auth/login').send({ email: adminEmail, password: 'password123' });
@@ -342,9 +344,11 @@ describe('Questions API', () => {
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ title: 'Admin Updated Title', description: 'Admin Updated', tags: 'admin' });
 
-    expect(response.status).toBe(200);
-    expect(response.body.success).toBe(true);
-    expect(response.body.data.title).toBe('Admin Updated Title');
+    expect(response.status).toBe(403);
+    expect(response.body.success).toBe(false);
+    expect(response.body.message).toBe('Not authorized to update this question');
+    const stored = await Question.findById(question._id);
+    expect(stored.title).toBe(question.title);
   });
 
   // -------------------

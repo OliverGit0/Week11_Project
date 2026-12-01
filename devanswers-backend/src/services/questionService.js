@@ -5,6 +5,16 @@ import Tag from "../models/Tag.js";
 import { handleVote } from "./voteService.js";
 import { getAI, getModel, extractJSON } from '../utils/geminiClient.js';
 
+const isBlank = (value) => typeof value !== "string" || value.trim() === "";
+
+// "react, , react ,hooks" -> ["react", "hooks"]: trimmed, empties dropped,
+// duplicates removed keeping the first one's position.
+const parseTagNames = (tags) => {
+  if (typeof tags !== "string") return [];
+  const names = tags.split(",").map((tag) => tag.trim()).filter(Boolean);
+  return [...new Set(names)];
+};
+
 export const getAllQuestionsService = async () => {
   const questions = await Question.find({})
     .populate({ path: "author", select: "name" })
@@ -93,26 +103,31 @@ export const updateQuestionService = async (
   tags,
   loggedInUser,
 ) => {
+  // Validate before any database access (check order: 400, 404, 403).
+  if (isBlank(title)) {
+    throw createAppError("Title is required", 400);
+  }
+  if (isBlank(description)) {
+    throw createAppError("Description is required", 400);
+  }
+  const tagNames = parseTagNames(tags);
+  if (tagNames.length === 0) {
+    throw createAppError("At least one tag is required", 400);
+  }
+
   const question = await Question.findById(id);
 
   if (!question) {
     throw createAppError("Question not found", 404);
   }
 
-  if (
-    question.author.toString() !== loggedInUser.id.toString() &&
-    !loggedInUser.isAdmin
-  ) {
+  // Editing is author-only; admins can still delete (see deleteQuestionService).
+  if (question.author.toString() !== loggedInUser.id.toString()) {
     throw createAppError("Not authorized to update this question", 403);
   }
 
-  const tagArray = tags
-    .trim()
-    .split(",")
-    .map((tag) => tag.trim());
-
   const tagIds = await Promise.all(
-    tagArray.map(async (tag) => {
+    tagNames.map(async (tag) => {
       const existingTag = await Tag.findOne({ name: tag });
       if (existingTag) {
         return existingTag._id;
@@ -123,11 +138,14 @@ export const updateQuestionService = async (
     }),
   );
 
+  // Description is stored as sent so code indentation survives.
   const updatedQuestion = await Question.findByIdAndUpdate(
     id,
-    { title, description, tags: tagIds },
+    { title: title.trim(), description, tags: tagIds, editedAt: new Date() },
     { new: true },
-  );
+  )
+    .populate({ path: "author", select: "name" })
+    .populate("tags");
 
   if (!updatedQuestion) {
     throw createAppError("Question not found", 404);

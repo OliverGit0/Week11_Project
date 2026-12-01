@@ -273,7 +273,9 @@ describe("Answers API", () => {
     expect(response.body.message).toBe("Not authorized to update this answer");
   });
 
-  it("PUT /api/answers/:answerId -> should allow an admin to update any answer", async () => {
+  // Deliberate change (spec 002): editing is author-only, so an admin who is
+  // not the author is now rejected. Previously this expected 200.
+  it("PUT /api/answers/:answerId -> should return 403 when an admin who is not the author tries to update", async () => {
     const adminEmail = `admin+${Date.now()}@example.com`;
     await request(app)
       .post("/api/auth/register")
@@ -295,9 +297,11 @@ describe("Answers API", () => {
       .set("Authorization", `Bearer ${adminToken}`)
       .send({ answerText: "Admin updated this answer" });
 
-    expect(response.status).toBe(200);
-    expect(response.body.success).toBe(true);
-    expect(response.body.data.answerText).toBe("Admin updated this answer");
+    expect(response.status).toBe(403);
+    expect(response.body.success).toBe(false);
+    expect(response.body.message).toBe("Not authorized to update this answer");
+    const stored = await Answer.findById(answer._id);
+    expect(stored.answerText).toBe(answer.answerText);
   });
 
   // -------------------

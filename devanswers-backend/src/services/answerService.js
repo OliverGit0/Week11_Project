@@ -32,21 +32,28 @@ export const createAnswerService = async ({ questionId, answerText, author }) =>
   return populatedAnswer;
 };
 
+const isBlank = (value) => typeof value !== 'string' || value.trim() === '';
+
 export const updateAnswerService = async (answerId, answerText, loggedInUser) => {
+  // Validate before any database access (check order: 400, 404, 403).
+  if (isBlank(answerText)) {
+    throw createAppError('Answer text is required', 400);
+  }
+
   const answer = await Answer.findById(answerId);
 
   if (!answer) {
     throw createAppError('Answer not found', 404);
   }
 
-  if (
-    answer.author.toString() !== loggedInUser.id.toString() &&
-    !loggedInUser.isAdmin
-  ) {
+  // Editing is author-only; admins can still delete (see deleteAnswerService).
+  if (answer.author.toString() !== loggedInUser.id.toString()) {
     throw createAppError('Not authorized to update this answer', 403);
   }
 
+  // Stored as sent so code indentation survives.
   answer.answerText = answerText;
+  answer.editedAt = new Date();
   await answer.save();
 
   return Answer.findById(answerId).populate('author', 'name');

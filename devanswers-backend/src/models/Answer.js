@@ -28,6 +28,11 @@ const answerSchema = new mongoose.Schema({
     voteCount: {
         type: Number,
         default: 0,
+    },
+    // Set only by the author edit path. Not updatedAt: votes also bump updatedAt.
+    editedAt: {
+        type: Date,
+        default: null,
     }
 }, { timestamps: true });
 
