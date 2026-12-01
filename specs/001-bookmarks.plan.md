@@ -9,7 +9,8 @@ Steps follow the `/plan-feature` order (backend, then frontend). Two notes on th
 ## Step 0: Baseline
 - Create the branch `feat/001-bookmarks` from `main`.
 - Record the current results:
-  - backend `npm test`: 232 of 234 pass; the two "sorted by createdAt" tests are known to be flaky
+  - backend `npm test`: 233 of 234 pass; the `tags.test.js` "sorted by createdAt descending"
+    test is intermittently flaky (same-millisecond timestamps), failing on some runs
   - frontend `npm test`: 167 pass, 2 skipped
   - frontend `npx eslint src`: 2 errors, 3 warnings
 
