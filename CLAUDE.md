@@ -57,7 +57,12 @@ Rules for new features:
 
 Request path: `src/routes` → `src/controllers` → `src/services` → `src/models`, all mounted under `/api`.
 
-- Controllers only unpack `req` and shape the response as `{ success, message, data }`. Business logic and ownership checks belong in services. The update and delete services currently allow the author or any `isAdmin` user, and registration accepts `isAdmin` from the request body.
+- Controllers only unpack `req` and shape the response as `{ success, message, data }`. Business logic and ownership checks belong in services.
+  - **Update** (`PUT /questions/:id`, `PUT /answers/:answerId`) is author-only.
+  - **Delete** still allows the author or any `isAdmin` user.
+  - Registration accepts `isAdmin` from the request body.
+- The update services validate content before any database lookup, so failures come in the order 400 → 404 → 403. The question update returns the author and tags populated, and the title is stored trimmed. Descriptions and answer text are stored exactly as sent, so code indentation survives.
+- `editedAt` (`Question` and `Answer`, default `null`) marks author edits and is set only by the update services. Don't use `updatedAt` for "edited": votes and the view-count increment on `GET /questions/:id` also change it.
 - Errors: throw `createAppError(message, statusCode)`. Controllers and `authHandler` are async with no try/catch, relying on Express 5 forwarding rejections to `middleware/errorHandler.js`.
 - `main.js` (env, DB, listen) is separate from `src/app.js` (the Express app), so Supertest imports the app without starting a server. Environment variables are read lazily at request time; `dotenv.config()` in `main.js` runs after the imports are evaluated, so don't read `process.env` at module top level.
 - `services/voteService.js` `handleVote(Model, ...)` is shared by questions and answers. `voteCount` is stored, not derived on read.
@@ -75,6 +80,8 @@ Request path: `src/routes` → `src/controllers` → `src/services` → `src/mod
 - There is no auth interceptor: each authenticated service function takes a `token` argument and sets the header itself.
 - Redux slices are in `reducers/` (`user`, `question`, `theme`, `bookmarks`). Question, auth and bookmark flows go through thunks; tags, AI features and the sidebar call services directly from components into local state.
 - Reducers that handle `voteQuestion.fulfilled` must find the question with `action.meta.arg.question._id`, because the payload has no `_id`.
+- `QuestionDetail` replaces the whole page with a spinner while `question.loading` is set, and with an error view while `question.error` is set. The edit thunks (`editQuestion`, `editAnswer`) therefore handle only `fulfilled`, merging the edited fields into the existing state rather than replacing it. Their forms track saving and failures themselves through `dispatch(...).unwrap()`. Follow the same pattern for any action taken on the question page.
+- Edit affordances (`EditButton` pencil, `EditedIndicator`) appear only in `QuestionContent` and `AnswerList`, never in `QuestionCard` or other list views.
 - `bookmarks` slice: `ids` drives every bookmark icon and `savedQuestions` is the profile list from the last fetch. `App.jsx` fetches bookmarks whenever a token is present, and the slice resets on `userSlice`'s `logout`. `toggleBookmark({ questionId, save })` takes its direction from `save`: Redux Toolkit dispatches `pending`, which flips `ids` optimistically, before the thunk body runs, so the body must not read the direction from state.
 - Component tests build their own stores, usually with only `user` and `question`. Any selector a shared component uses must tolerate a missing slice and return a constant default, not a new `[]`/`{}`; see the selectors in `bookmarkSlice.js`.
 - `user.userInfo` (`token`, `userId`, `name`) is persisted in `localStorage`; theme persists under `darkMode`.
@@ -91,10 +98,13 @@ Backend (`tests/unit`, `tests/integration`):
   - "should only return answers for the specified question" in `answers.test.js`
 
   Their helpers name tags `tag-${Date.now()}`, which collide on the unique tag name when created in the same millisecond, and records created in the same millisecond tie on `createdAt`. New tests should add a counter to generated names, as `bookmarks.test.js` does, and sort with an `_id` tiebreaker.
+- Occasionally a whole integration file fails before running and all its tests are skipped, with `Port "…" already in use` from `mongodb-memory-server`. Each file starts its own in-memory MongoDB in `setup.js`, and a new instance can pick a port the previous file's instance hasn't released yet. Re-run; it is unrelated to the code under test. Seen 2 times in about 45 full runs on 2026-11-30.
 - Keep each integration file under 100 requests, because the rate limit also applies under test.
 
 Frontend (`tests/unit`, `tests/integration`):
 - jsdom with MSW. API mocks are in `tests/mocks/handlers.js` and `mockData.js`; add a handler there for any new endpoint. New handlers must return the real API's response shape. The existing vote handlers return the whole question, `_id` included, which can hide bugs that only appear against the real API.
 - Pages that fetch on mount (such as `Profile`) overwrite any preloaded state with the MSW response. Control their data with `server.use(...)` and use async `findBy…` queries.
+- `QuestionContent` and `AnswerList` receive their data as props. To test that a save shows up on screen, render them from the store as `QuestionDetail` does; see the `FromStore` wrappers in their tests.
+- The mock PUT handlers map `mockUsers` tokens to user ids and enforce authorship. In the mock data, `question-1` and `answer-2` belong to Alice (`user-1`), and `question-2` and `answer-1` belong to Bob (`user-2`).
 - Profile's existing stats call logs MSW "unhandled request" warnings (`GET /auth/stats/...`). Those are expected.
 - `npm run lint` currently reports existing errors in both `src/` and `tests/`. `npx eslint src` narrows to application code.
