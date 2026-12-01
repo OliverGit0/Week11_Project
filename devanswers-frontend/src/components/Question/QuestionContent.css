@@ -77,3 +77,12 @@
 .qcontent-bookmark-btn {
   font-size: 1.4rem;
 }
+
+.qcontent-edit-btn {
+  font-size: 1.15rem;
+}
+
+.qcontent-edit-heading {
+  font-weight: 700;
+  color: var(--text-color);
+}

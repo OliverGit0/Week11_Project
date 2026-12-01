@@ -1,0 +1,5 @@
+.edited-indicator {
+  font-style: italic;
+  color: var(--text-muted);
+  cursor: help;
+}

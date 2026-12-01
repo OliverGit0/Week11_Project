@@ -1,15 +1,39 @@
+import { useState } from 'react';
 import { Card, Row, Col, Badge } from 'react-bootstrap';
-import { useDispatch } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import { FaUser, FaClock } from 'react-icons/fa';
 import { voteQuestion } from '../../reducers/questionSlice';
 import { formatDate } from '../../utils/timeFormat';
 import VoteButtons from '../Shared/VoteButtons';
 import BookmarkButton from '../Shared/BookmarkButton';
+import EditButton from '../Shared/EditButton';
+import EditedIndicator from '../Shared/EditedIndicator';
+import QuestionEditForm from './QuestionEditForm';
 import './QuestionContent.css';
 
 const QuestionContent = ({ question }) => {
-  
+
   const dispatch = useDispatch();
+  const { userInfo } = useSelector((state) => state.user);
+  const [isEditing, setIsEditing] = useState(false);
+
+  // Only the author sees the pencil; the API enforces the same rule.
+  const isAuthor = !!userInfo?.userId && userInfo.userId === question.author?._id;
+
+  if (isEditing) {
+    return (
+      <Card className="mb-4 qcontent-body-card">
+        <Card.Body className="p-3 p-sm-4">
+          <h2 className="h5 mb-3 qcontent-edit-heading">Edit your question</h2>
+          <QuestionEditForm
+            question={question}
+            onCancel={() => setIsEditing(false)}
+            onSaved={() => setIsEditing(false)}
+          />
+        </Card.Body>
+      </Card>
+    );
+  }
 
   return (
     <>
@@ -20,16 +44,24 @@ const QuestionContent = ({ question }) => {
             <Card.Title as="h2" className="mb-0 qcontent-title">
               {question.title}
             </Card.Title>
-            {/* Header actions: bookmark, then (spec 002) the author's edit pencil */}
-            <div className="d-flex align-items-center gap-2 qcontent-actions">
+            {/* Header actions: bookmark, then the author's edit pencil */}
+            <div className="d-flex align-items-center gap-3 qcontent-actions">
               <BookmarkButton questionId={question._id} className="qcontent-bookmark-btn" />
+              {isAuthor && (
+                <EditButton
+                  label="Edit question"
+                  onClick={() => setIsEditing(true)}
+                  className="qcontent-edit-btn"
+                />
+              )}
             </div>
           </div>
-          <div className="d-flex flex-wrap gap-3 gap-sm-4 qcontent-meta">
+          <div className="d-flex flex-wrap align-items-center gap-3 gap-sm-4 qcontent-meta">
             <span className="d-flex align-items-center gap-2">
               <FaClock />
               Asked {formatDate(question.createdAt)}
             </span>
+            <EditedIndicator editedAt={question.editedAt} />
           </div>
         </Card.Body>
       </Card>

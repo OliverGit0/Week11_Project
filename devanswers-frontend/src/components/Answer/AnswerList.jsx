@@ -5,12 +5,20 @@ import { FaUser, FaClock } from 'react-icons/fa';
 import { voteAnswer } from '../../reducers/questionSlice';
 import { formatDate } from '../../utils/timeFormat';
 import VoteButtons from '../Shared/VoteButtons';
+import EditButton from '../Shared/EditButton';
+import EditedIndicator from '../Shared/EditedIndicator';
+import AnswerEditForm from './AnswerEditForm';
 import { summarizeAnswers } from '../../services/aiService';
 import './AnswerList.css';
 
 const AnswerList = ({ answers, question }) => {
   const dispatch = useDispatch();
   const userInfo = useSelector((state) => state.user.userInfo);
+
+  // At most one answer form open at a time.
+  const [editingAnswerId, setEditingAnswerId] = useState(null);
+  const isOwnAnswer = (answer) =>
+    !!userInfo?.userId && userInfo.userId === answer.author?._id;
 
   const [summary, setSummary] = useState(null);
   const [summaryLoading, setSummaryLoading] = useState(false);
@@ -93,9 +101,17 @@ const AnswerList = ({ answers, question }) => {
 
                   {/* Answer Content */}
                   <Col>
-                    <div className="mb-2 alist-content">
-                      {answer.answerText}
-                    </div>
+                    {editingAnswerId === answer._id ? (
+                      <AnswerEditForm
+                        answer={answer}
+                        onCancel={() => setEditingAnswerId(null)}
+                        onSaved={() => setEditingAnswerId(null)}
+                      />
+                    ) : (
+                      <div className="mb-2 alist-content">
+                        {answer.answerText}
+                      </div>
+                    )}
                     <div className="mt-2 d-flex align-items-center gap-2 alist-meta">
                       <FaUser className="alist-icon-sm" />
                       <span>Answered by </span>
@@ -106,6 +122,19 @@ const AnswerList = ({ answers, question }) => {
                           <FaClock className="alist-icon-sm" />
                           <span>{formatDate(answer.createdAt)}</span>
                         </>
+                      )}
+                      {answer.editedAt && (
+                        <>
+                          <span className="mx-2">•</span>
+                          <EditedIndicator editedAt={answer.editedAt} />
+                        </>
+                      )}
+                      {isOwnAnswer(answer) && editingAnswerId !== answer._id && (
+                        <EditButton
+                          label="Edit answer"
+                          onClick={() => setEditingAnswerId(answer._id)}
+                          className="ms-auto alist-edit-btn"
+                        />
                       )}
                     </div>
                   </Col>

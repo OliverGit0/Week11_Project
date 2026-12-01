@@ -43,6 +43,13 @@ export const createQuestion = async (questionData, token) => {
   return res.data.data;
 };
 
+export const updateQuestion = async (id, questionData, token) => {
+  const res = await axiosInstance.put(QUESTION_API.UPDATE(id), questionData, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return res.data.data;
+};
+
 export const createAnswerForQuestion = async (
   questionId,
   answerText,

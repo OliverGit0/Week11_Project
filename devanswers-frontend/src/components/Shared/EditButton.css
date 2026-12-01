@@ -1,0 +1,17 @@
+.edit-btn {
+  border: none;
+  background: none;
+  line-height: 1;
+  font-size: 0.95rem;
+  color: var(--text-muted);
+  transition: color 0.2s, transform 0.1s;
+}
+
+.edit-btn:hover,
+.edit-btn:focus-visible {
+  color: var(--primary-color);
+}
+
+.edit-btn:active {
+  transform: scale(0.9);
+}

@@ -6,8 +6,13 @@ import {
   upvoteQuestion,
   downvoteQuestion,
   createAnswerForQuestion,
+  updateQuestion,
 } from "../services/questionService.js";
-import { upvoteAnswer, downvoteAnswer } from "../services/answerService.js";
+import {
+  upvoteAnswer,
+  downvoteAnswer,
+  updateAnswer,
+} from "../services/answerService.js";
 
 const initialState = {
   questions: [],
@@ -122,6 +127,42 @@ export const postAnswer = createAsyncThunk(
   },
 );
 
+export const editQuestion = createAsyncThunk(
+  "question/editQuestion",
+  async ({ id, title, description, tags }, { getState, rejectWithValue }) => {
+    try {
+      const { token } = getState().user.userInfo || {};
+      return await updateQuestion(id, { title, description, tags }, token);
+    } catch (error) {
+      return rejectWithValue(
+        error.response?.data?.message ||
+          error.message ||
+          "Failed to update question",
+      );
+    }
+  },
+);
+
+export const editAnswer = createAsyncThunk(
+  "question/editAnswer",
+  async ({ answerId, answerText }, { getState, rejectWithValue }) => {
+    try {
+      const { token } = getState().user.userInfo || {};
+      return await updateAnswer(answerId, answerText, token);
+    } catch (error) {
+      return rejectWithValue(
+        error.response?.data?.message ||
+          error.message ||
+          "Failed to update answer",
+      );
+    }
+  },
+);
+
+// Fields an edit changes. Everything else (answers, author, votes, views) is
+// kept from state: the PUT response has no answers or answerCount.
+const EDITED_QUESTION_FIELDS = ["title", "description", "tags", "editedAt"];
+
 const questionSlice = createSlice({
   name: "question",
   initialState,
@@ -218,6 +259,30 @@ const questionSlice = createSlice({
       .addCase(postAnswer.rejected, (state, action) => {
         state.loading = false;
         state.error = action.payload || action.error.message;
+      })
+      // Edits handle fulfilled only. QuestionDetail replaces the whole page
+      // with a spinner or error view on `loading` / `error`, so the edit forms
+      // track saving and failures themselves via unwrap().
+      .addCase(editQuestion.fulfilled, (state, action) => {
+        const { id } = action.meta.arg;
+        const targets = [
+          state.currentQuestion?._id === id ? state.currentQuestion : null,
+          state.questions.find((question) => question._id === id),
+        ].filter(Boolean);
+        for (const target of targets) {
+          for (const field of EDITED_QUESTION_FIELDS) {
+            target[field] = action.payload[field];
+          }
+        }
+      })
+      .addCase(editAnswer.fulfilled, (state, action) => {
+        const answer = state.currentQuestion?.answers?.find(
+          (a) => a._id === action.meta.arg.answerId,
+        );
+        if (answer) {
+          answer.answerText = action.payload.answerText;
+          answer.editedAt = action.payload.editedAt;
+        }
       });
   },
 });

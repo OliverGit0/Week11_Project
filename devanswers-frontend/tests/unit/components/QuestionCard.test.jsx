@@ -138,4 +138,24 @@ describe('QuestionCard Component', () => {
     const button = screen.getByRole('button', { name: 'Unsave question' });
     expect(button).toHaveAttribute('aria-pressed', 'true');
   });
+
+  // Author editing (spec 002): list views never offer editing or the indicator.
+  it('shows no edit pencil or edited indicator, even to the author (AC-10)', () => {
+    const store = configureStore({
+      reducer: {
+        question: questionReducer,
+        user: () => ({ userInfo: { userId: 'user-2' }, loading: false, error: null }),
+      },
+    });
+    render(
+      <Provider store={store}>
+        <BrowserRouter>
+          <QuestionCard question={{ ...mockQuestion, editedAt: '2026-11-30T10:15:00.000Z' }} />
+        </BrowserRouter>
+      </Provider>
+    );
+
+    expect(screen.queryByRole('button', { name: 'Edit question' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/edited/i)).not.toBeInTheDocument();
+  });
 });
