@@ -1,17 +1,36 @@
 import { useState, useEffect } from 'react';
 import { Container, Row, Col, Card, Form, Button, Alert, Spinner } from 'react-bootstrap';
-import { useSelector } from 'react-redux';
-import { FaUser, FaEnvelope, FaSave, FaEdit } from 'react-icons/fa';
+import { useDispatch, useSelector } from 'react-redux';
+import { FaUser, FaEnvelope, FaSave, FaEdit, FaBookmark } from 'react-icons/fa';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { USER_API } from '../../config/config.js';
+import {
+  fetchBookmarks,
+  selectSavedQuestions,
+  selectBookmarksLoading,
+  selectBookmarksError,
+} from '../../reducers/bookmarkSlice.js';
+import QuestionList from '../../components/Question/QuestionList.jsx';
 import './Profile.css';
 
 const Profile = () => {
   const navigate = useNavigate();
+  const dispatch = useDispatch();
   const { userInfo } = useSelector((state) => state.user);
   const isAuthenticated = !!userInfo;
-  
+
+  const savedQuestions = useSelector(selectSavedQuestions);
+  const savedLoading = useSelector(selectBookmarksLoading);
+  const savedError = useSelector(selectBookmarksError);
+
+  // Refresh on every visit, so questions unsaved since the last visit drop off.
+  useEffect(() => {
+    if (isAuthenticated) {
+      dispatch(fetchBookmarks());
+    }
+  }, [isAuthenticated, dispatch]);
+
   const [isEditing, setIsEditing] = useState(false);
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState('');
@@ -303,6 +322,33 @@ const Profile = () => {
                     </small>
                   </Alert>
                 </div>
+              )}
+            </Card.Body>
+          </Card>
+
+          {/* Saved Questions (bookmarks) */}
+          <Card className="mt-4 profile-body-card">
+            <Card.Body className="p-3 p-sm-4">
+              <h5 className="mb-3 d-flex align-items-center gap-2 profile-stats-title">
+                <FaBookmark className="profile-saved-icon" />
+                Saved Questions
+              </h5>
+
+              {savedLoading && savedQuestions.length === 0 ? (
+                <div className="text-center py-4">
+                  <Spinner animation="border" size="sm" variant="primary" />
+                </div>
+              ) : savedError ? (
+                <p className="text-muted mb-0">Couldn't load saved questions.</p>
+              ) : savedQuestions.length === 0 ? (
+                <div className="text-center py-4 profile-saved-empty">
+                  <p className="mb-1 fw-semibold">No saved questions yet</p>
+                  <p className="text-muted mb-0">
+                    Use the bookmark icon on any question to save it here.
+                  </p>
+                </div>
+              ) : (
+                <QuestionList questions={savedQuestions} />
               )}
             </Card.Body>
           </Card>

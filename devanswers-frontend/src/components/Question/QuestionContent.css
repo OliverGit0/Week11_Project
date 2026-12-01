@@ -69,3 +69,11 @@
 .qcontent-icon-sm {
   font-size: 0.85rem;
 }
+
+.qcontent-actions {
+  flex-shrink: 0;
+}
+
+.qcontent-bookmark-btn {
+  font-size: 1.4rem;
+}

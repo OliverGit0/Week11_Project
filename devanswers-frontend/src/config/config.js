@@ -37,6 +37,13 @@ export const TAG_API = {
   GET_QUESTIONS_BY_TAG: (tagId) => `/tags/${tagId}/questions`,
 };
 
+// Bookmark (saved questions) API Endpoints
+export const BOOKMARK_API = {
+  GET_ALL: "/bookmarks",
+  SAVE: (questionId) => `/bookmarks/${questionId}`,
+  UNSAVE: (questionId) => `/bookmarks/${questionId}`,
+};
+
 // User API Endpoints
 export const USER_API = {
   STATS: (userId) => `/auth/stats/${userId}`,

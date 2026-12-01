@@ -32,4 +32,16 @@ describe('Redux Store Configuration', () => {
     expect(state.theme).toHaveProperty('isDarkMode');
     expect(typeof state.theme.isDarkMode).toBe('boolean');
   });
+
+  it('should initialize bookmarks state correctly', () => {
+    const state = store.getState();
+
+    expect(state.bookmarks).toEqual({
+      ids: [],
+      savedQuestions: [],
+      loading: false,
+      error: null,
+      pendingIds: [],
+    });
+  });
 });

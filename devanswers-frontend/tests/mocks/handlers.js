@@ -4,6 +4,7 @@ import {
   mockQuestions,
   mockAnswers,
   mockTags,
+  mockBookmarks,
   mockAuthResponse,
 } from "./mockData";
 
@@ -163,6 +164,41 @@ export const handlers = [
       q.tags.some((t) => t._id === params.tagId),
     );
     return HttpResponse.json({ data: questions });
+  }),
+
+  // ── Bookmark endpoints (shapes match the real API) ────────────────────────
+  http.get(`${BASE_URL}/bookmarks`, () => {
+    return HttpResponse.json({
+      success: true,
+      message: "Bookmarks fetched successfully",
+      data: mockBookmarks,
+    });
+  }),
+
+  http.post(`${BASE_URL}/bookmarks/:questionId`, ({ params }) => {
+    if (!mockQuestions.some((q) => q._id === params.questionId)) {
+      return HttpResponse.json(
+        { success: false, message: "Question not found" },
+        { status: 404 },
+      );
+    }
+
+    return HttpResponse.json(
+      {
+        success: true,
+        message: "Question saved successfully",
+        data: { questionId: params.questionId, saved: true },
+      },
+      { status: 201 },
+    );
+  }),
+
+  http.delete(`${BASE_URL}/bookmarks/:questionId`, ({ params }) => {
+    return HttpResponse.json({
+      success: true,
+      message: "Question removed from saved",
+      data: { questionId: params.questionId, saved: false },
+    });
   }),
 
   // ── User stats endpoint ───────────────────────────────────────────────────

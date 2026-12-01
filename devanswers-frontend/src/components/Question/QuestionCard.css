@@ -92,3 +92,8 @@
 .qcard-icon-xs {
   font-size: 0.75rem;
 }
+
+.qcard-bookmark-btn {
+  flex-shrink: 0;
+  margin-top: 0.15rem;
+}

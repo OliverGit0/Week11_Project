@@ -7,6 +7,7 @@ import { BrowserRouter } from 'react-router-dom';
 import { configureStore } from '@reduxjs/toolkit';
 import QuestionCard from '../../../src/components/Question/QuestionCard';
 import questionReducer from '../../../src/reducers/questionSlice';
+import bookmarkReducer from '../../../src/reducers/bookmarkSlice';
 
 const createMockStore = () => {
   return configureStore({
@@ -106,5 +107,35 @@ describe('QuestionCard Component', () => {
   it('shows "Anonymous" when author name is missing', () => {
     renderQuestionCard({ ...mockQuestion, author: null });
     expect(screen.getByText('Anonymous')).toBeInTheDocument();
+  });
+
+  // Bookmarks (spec 001)
+  it('renders an unpressed bookmark button when the store has no bookmarks slice (AC-20)', () => {
+    renderQuestionCard();
+    const button = screen.getByRole('button', { name: 'Save question' });
+    expect(button).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('renders a pressed bookmark button when the question is saved (AC-11)', () => {
+    const store = configureStore({
+      reducer: {
+        question: questionReducer,
+        bookmarks: bookmarkReducer,
+        user: () => ({ userInfo: { userId: 'user-1' }, loading: false, error: null }),
+      },
+      preloadedState: {
+        bookmarks: { ids: ['q1'], savedQuestions: [], loading: false, error: null, pendingIds: [] },
+      },
+    });
+    render(
+      <Provider store={store}>
+        <BrowserRouter>
+          <QuestionCard question={mockQuestion} />
+        </BrowserRouter>
+      </Provider>
+    );
+
+    const button = screen.getByRole('button', { name: 'Unsave question' });
+    expect(button).toHaveAttribute('aria-pressed', 'true');
   });
 });

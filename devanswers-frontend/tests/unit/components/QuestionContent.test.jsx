@@ -5,6 +5,7 @@ import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import QuestionContent from '../../../src/components/Question/QuestionContent';
 import questionReducer from '../../../src/reducers/questionSlice';
+import bookmarkReducer from '../../../src/reducers/bookmarkSlice';
 
 const createMockStore = () => {
   return configureStore({
@@ -82,5 +83,33 @@ describe('QuestionContent Component', () => {
   it('renders "Posted by" label for the author', () => {
     renderQuestionContent();
     expect(screen.getByText(/Posted by/i)).toBeInTheDocument();
+  });
+
+  // Bookmarks (spec 001)
+  it('renders an unpressed bookmark button when the store has no bookmarks slice (AC-20)', () => {
+    renderQuestionContent();
+    const button = screen.getByRole('button', { name: 'Save question' });
+    expect(button).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('renders a pressed bookmark button when the question is saved (AC-11)', () => {
+    const store = configureStore({
+      reducer: {
+        question: questionReducer,
+        bookmarks: bookmarkReducer,
+        user: () => ({ userInfo: { userId: 'user-1' }, loading: false, error: null }),
+      },
+      preloadedState: {
+        bookmarks: { ids: ['q1'], savedQuestions: [], loading: false, error: null, pendingIds: [] },
+      },
+    });
+    render(
+      <Provider store={store}>
+        <QuestionContent question={mockQuestion} />
+      </Provider>
+    );
+
+    const button = screen.getByRole('button', { name: 'Unsave question' });
+    expect(button).toHaveAttribute('aria-pressed', 'true');
   });
 });

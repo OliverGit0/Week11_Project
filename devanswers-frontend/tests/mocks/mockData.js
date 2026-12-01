@@ -84,6 +84,16 @@ export const mockQuestions = [
   },
 ];
 
+// GET /api/bookmarks items, most recently saved first. Same shape as the real
+// API: plain questions with answerCount and no `answers` array.
+const toSavedItem = (question) => {
+  const item = { ...question };
+  delete item.answers;
+  return item;
+};
+
+export const mockBookmarks = [mockQuestions[1], mockQuestions[0]].map(toSavedItem);
+
 export const mockAuthResponse = {
   login: {
     token: mockUsers.user1.token,

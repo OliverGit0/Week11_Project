@@ -98,3 +98,11 @@
   border-radius: 8px;
   text-align: center;
 }
+
+.profile-saved-icon {
+  color: var(--primary-color);
+}
+
+.profile-saved-empty {
+  color: var(--text-color);
+}

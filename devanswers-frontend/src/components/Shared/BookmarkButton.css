@@ -1,0 +1,27 @@
+.bookmark-btn {
+  border: none;
+  background: none;
+  line-height: 1;
+  font-size: 1.1rem;
+  color: var(--text-muted);
+  transition: color 0.2s, transform 0.1s;
+}
+
+.bookmark-btn:hover,
+.bookmark-btn:focus-visible {
+  color: var(--primary-color);
+}
+
+.bookmark-btn:active {
+  transform: scale(0.9);
+}
+
+.bookmark-btn--saved {
+  color: var(--primary-color);
+}
+
+/* Only slightly dimmed while a request is in flight: the icon has already
+   flipped to its new state and should still read clearly. */
+.bookmark-btn:disabled {
+  opacity: 0.75;
+}
